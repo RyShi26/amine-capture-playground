@@ -1,0 +1,273 @@
+# Amine Capture Playground — Days 17-20
+#
+# Tab 1 "Test a molecule": paste a SMILES -> draw it -> predict its CO2 capture
+#   rate with an uncertainty band and an applicability-domain check, compared to
+#   the industrial benchmarks MEA / DEA / MDEA / PZ.
+# Tab 2 "Screening leaderboard": 945 candidate amines scored by the model,
+#   ranked for the ones predicted to beat MDEA (honest screening — these are
+#   predictions on real unlabeled structures, not training data).
+#
+# Run from the project root with:  streamlit run app/amine_playground.py
+
+import pickle
+import sys
+from pathlib import Path
+
+import streamlit as st
+
+# A Streamlit script needs Streamlit's server — `python this_file.py` won't render anything.
+if not st.runtime.exists():
+    sys.exit(
+        "\nThis is a Streamlit app, so don't run it with `python` (or VS Code's Run button).\n"
+        "From the project root, run:\n\n"
+        "    streamlit run app/amine_playground.py\n"
+    )
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from rdkit.Chem import Draw, rdMolDescriptors
+
+sys.path.insert(0, str(Path(__file__).parent))
+from features import featurize, mol_from_smiles
+from ad import check_domain, amine_class_counts
+
+st.set_page_config(page_title="Amine Capture Playground", page_icon="🧪")
+
+APP_DIR = Path(__file__).parent
+
+BENCHMARKS = {"MEA": "NCCO", "DEA": "OCCNCCO", "MDEA": "CN(CCO)CCO", "PZ": "C1CNCCN1"}
+EXAMPLES = {
+    "— pick an example —": "",
+    "MDEA (the benchmark)": "CN(CCO)CCO",
+    "DEAE (fast tertiary amine)": "CCN(CC)CCO",
+    "AEEA (diamine candidate)": "NCCNCCO",
+    "AMP (hindered primary)": "CC(C)(N)CO",
+    "Top screening hit (hydroxyethyl-morpholine)": "OCCN1CCOCC1",
+}
+
+
+@st.cache_resource
+def load_model():
+    with open(APP_DIR / "model.pkl", "rb") as f:
+        return pickle.load(f)
+
+
+@st.cache_data
+def load_candidates():
+    path = APP_DIR / "candidate_library.csv"
+    return pd.read_csv(path) if path.exists() else None
+
+
+bundle = load_model()
+
+
+def predict_with_uncertainty(smi):
+    """RF prediction + how much the trees disagree (1 std, log units) for one molecule."""
+    x = featurize(smi).reshape(1, -1)
+    per_tree = np.array([t.predict(x)[0] for t in bundle["model"].estimators_])
+    return float(per_tree.mean()), float(per_tree.std())
+
+
+# =====================================================================
+#  Tab 1 — test a single molecule
+# =====================================================================
+def render_single_molecule():
+    st.write(
+        "Paste any amine's **SMILES string** — the app draws the molecule and predicts "
+        "how fast it captures CO2 versus the industrial benchmarks."
+    )
+    example = st.selectbox("Try an example…", list(EXAMPLES.keys()))
+    smiles = st.text_input("…or paste a SMILES string:", value=EXAMPLES[example])
+
+    if not smiles.strip():
+        st.info("Waiting for a SMILES string. Try `CN(CCO)CCO` — that's MDEA.")
+        return
+
+    mol = mol_from_smiles(smiles)
+    if mol is None:
+        st.error(
+            "RDKit couldn't parse that as a molecule. Check for typos — unclosed rings "
+            "(`C1CC` without the closing `1`) and stray characters are the usual suspects."
+        )
+        return
+
+    classes = amine_class_counts(mol)
+    n_nitrogens = sum(classes.values())
+
+    left, right = st.columns([1, 1])
+    with left:
+        st.image(Draw.MolToImage(mol, size=(380, 300)), caption=f"`{smiles.strip()}`")
+    with right:
+        st.markdown("**Molecule facts**")
+        st.markdown(f"- Formula: **{rdMolDescriptors.CalcMolFormula(mol)}**")
+        st.markdown(f"- Heavy atoms: **{mol.GetNumHeavyAtoms()}**")
+        amine_bits = [f"{v} {k}" for k, v in classes.items() if v > 0]
+        st.markdown(f"- Amine nitrogens: **{', '.join(amine_bits) if amine_bits else 'none!'}**")
+
+    if n_nitrogens == 0:
+        st.error("No amine nitrogen found — this model only makes sense for amines.")
+        return
+
+    st.divider()
+    st.subheader("Predicted CO2 capture rate")
+
+    pred, pred_std = predict_with_uncertainty(smiles)
+    bench = {name: predict_with_uncertainty(s) for name, s in BENCHMARKS.items()}
+    bench_preds = {name: m for name, (m, s) in bench.items()}
+
+    # Day 19: applicability-domain verdict
+    domain = check_domain(smiles, bundle["ad_ranges"])
+    in_domain = domain["in_domain"]
+    if domain["verdict"] == "in domain":
+        st.success(f"✅ **In applicability domain** — {domain['reason']}")
+    elif domain["verdict"] == "borderline":
+        st.warning(f"⚠️ **Borderline (extrapolation):** {domain['reason']}")
+        with st.expander(f"Which {domain['n_outside']} properties are out of range?"):
+            for name, val, lo, hi in domain["outside"]:
+                st.markdown(f"- `{name}` = {val:.2f}, but training molecules span {lo:.2f} – {hi:.2f}")
+    else:
+        st.error(f"🚫 **Out of applicability domain:** {domain['reason']}")
+
+    vs_mdea = 10 ** (pred - bench_preds["MDEA"])
+    st.metric(
+        label="CompRate_ylog (higher = faster capture)",
+        value=f"{pred:.3f} ± {pred_std:.3f}",
+        delta=f"≈{vs_mdea:.1f}× MDEA" if vs_mdea >= 1 else f"≈{1/vs_mdea:.1f}× slower than MDEA",
+    )
+    st.caption(
+        f"The ± is how much the model's {len(bundle['model'].estimators_)} trees disagree "
+        f"(≈ a factor of {10**pred_std:.1f}× either way). Bigger spread = shakier prediction. "
+        "This is a rough gauge, *not* a calibrated interval — and a tight band does **not** "
+        "guarantee the molecule is in the model's comfort zone (that's the domain check above)."
+    )
+
+    _comparison_chart(pred, pred_std, bench, bench_preds, in_domain)
+
+    with st.expander("How much should you trust this model?"):
+        st.markdown(
+            f"""
+- Trained on **{bundle['n_train']} tertiary amines** using **{bundle['variant']}** —
+  only features computable directly from the SMILES string.
+- Honest performance (5×5 cross-validation, pooled): **Q² = {bundle['cv_q2_mean']:.2f}**,
+  **MAE = {bundle['cv_mae']:.2f}** log units (a typical prediction is off by a factor of
+  ~{10**bundle['cv_mae']:.1f}× in rate).
+- The paper's full model reaches Q² = 0.62–0.65, but it relies on OPERA-predicted pKa,
+  which can't be computed for molecules you invent here. Losing pKa — the single most
+  important feature — is what costs the accuracy. That's a trade-off, not a bug.
+
+**Two different "error" numbers, and why both matter:**
+- **MAE ({bundle['cv_mae']:.2f})** is the model's *average* error on held-out molecules —
+  the same for every prediction.
+- **The ± band** is how much the trees disagree about *this specific molecule* — a rough,
+  uncalibrated flag for molecules the model is unsure about.
+"""
+        )
+
+
+def _comparison_chart(pred, pred_std, bench, bench_preds, in_domain):
+    """Horizontal bars: user's molecule vs benchmarks, relative to MDEA, with error bars."""
+    names = ["Your molecule"] + list(bench_preds.keys())
+    means = [pred] + list(bench_preds.values())
+    stds = [pred_std] + [bench[n][1] for n in bench_preds]
+    mdea_mean = bench_preds["MDEA"]
+    rel = [10 ** (m - mdea_mean) for m in means]
+    rel_lo = [r - 10 ** (m - s - mdea_mean) for r, m, s in zip(rel, means, stds)]
+    rel_hi = [10 ** (m + s - mdea_mean) - r for r, m, s in zip(rel, means, stds)]
+    trusted = [in_domain, False, False, True, False]  # MEA/DEA/PZ are non-tertiary → extrapolated
+
+    order = np.argsort(rel)
+    fig, ax = plt.subplots(figsize=(7, 3.2))
+    for i, idx in enumerate(order):
+        is_user = names[idx] == "Your molecule"
+        color = "#4878a8" if is_user else "#9aa5b1"
+        ax.barh(i, rel[idx], height=0.55, color=color if trusted[idx] else "none",
+                edgecolor=color, linewidth=1.5, hatch=None if trusted[idx] else "///")
+        ax.errorbar(rel[idx], i, xerr=[[rel_lo[idx]], [rel_hi[idx]]], fmt="none",
+                    ecolor="#333333", elinewidth=1, capsize=3)
+        ax.text(rel[idx] + rel_hi[idx], i, f" {rel[idx]:.2f}×", va="center", fontsize=9)
+    ax.axvline(1.0, color="#666666", linewidth=1, linestyle="--")
+    ax.text(1.0, len(order) - 0.25, " MDEA = 1.0×", fontsize=8, color="#666666")
+    ax.set_yticks(range(len(order)), [names[i] for i in order])
+    ax.set_xlim(0, max(r + h for r, h in zip(rel, rel_hi)) * 1.15)
+    ax.set_xlabel("Predicted CO2 capture rate, relative to MDEA (longer = faster)")
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    st.pyplot(fig)
+    st.caption(
+        "Whiskers = model uncertainty (how much the trees disagree). "
+        "Hatched bars = molecule type not in the training data (extrapolated, less trustworthy)."
+    )
+
+
+# =====================================================================
+#  Tab 2 — screening leaderboard
+# =====================================================================
+def render_leaderboard():
+    df = load_candidates()
+    if df is None:
+        st.warning(
+            "No candidate library found. Build it first from the project root:\n\n"
+            "    python app/build_candidate_library.py"
+        )
+        return
+
+    st.write(
+        "The model scored **945 candidate amines** from the paper's screening set — "
+        "real structures it never trained on. Here are the ones predicted to capture "
+        "CO2 faster than the MDEA benchmark. These are *predictions*, not measurements: "
+        "the best next step would be to simulate the top hits to confirm them."
+    )
+
+    n_total = len(df)
+    n_beat = int((df["vs_MDEA_x"] > 1).sum())
+    n_beat_dom = int(((df["vs_MDEA_x"] > 1) & df["in_domain"]).sum())
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Candidates scored", f"{n_total}")
+    c2.metric("Predicted to beat MDEA", f"{n_beat}")
+    c3.metric("…and in applicability domain", f"{n_beat_dom}")
+
+    only_domain = st.checkbox("Show only in-applicability-domain candidates (recommended)", value=True)
+    min_x = st.slider("Minimum predicted speed vs MDEA (×)", 1.0, 3.0, 1.0, step=0.1)
+
+    view = df.copy()
+    if only_domain:
+        view = view[view["in_domain"]]
+    view = view[view["vs_MDEA_x"] >= min_x].reset_index(drop=True)
+    st.write(f"**{len(view)}** candidates match your filters.")
+
+    st.dataframe(
+        view[["std_smiles", "vs_MDEA_x", "uncertainty_std", "domain", "n_props_outside"]]
+        .rename(columns={
+            "std_smiles": "SMILES", "vs_MDEA_x": "× MDEA",
+            "uncertainty_std": "± (log units)", "n_props_outside": "props out of range",
+        }),
+        use_container_width=True, height=320,
+    )
+
+    st.subheader("Top 3 candidates")
+    top3 = view.head(3)
+    cols = st.columns(3)
+    for col, (_, r) in zip(cols, top3.iterrows()):
+        mol = mol_from_smiles(r["std_smiles"])
+        with col:
+            if mol is not None:
+                st.image(Draw.MolToImage(mol, size=(220, 180)))
+            st.markdown(f"**{r['vs_MDEA_x']:.2f}× MDEA**  ·  ±{r['uncertainty_std']:.2f}")
+            st.caption(f"`{r['std_smiles']}`")
+
+    st.caption(
+        "⚠️ Screening logic, not a verdict: a high predicted number is a *lead*, not proof. "
+        "A real shortlist also weighs regeneration energy, stability, and cost — and confirms "
+        "the top hits with simulation or experiment."
+    )
+
+
+# =====================================================================
+st.title("Amine Capture Playground 🧪")
+
+tab1, tab2 = st.tabs(["🔬 Test a molecule", "🏆 Screening leaderboard"])
+with tab1:
+    render_single_molecule()
+with tab2:
+    render_leaderboard()

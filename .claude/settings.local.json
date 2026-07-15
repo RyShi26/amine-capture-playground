@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(git clone https://github.com/AxelRolov/CO2_chemical_solvents \"c:\\\\Users\\\\abysm\\\\Amine Project\\\\CO2_chemical_solvents\")",
+      "PowerShell(Get-Command jupyter -ErrorAction SilentlyContinue; Get-ChildItem \"$env:USERPROFILE\\\\miniconda3\\\\Scripts\\\\conda.exe\" -ErrorAction SilentlyContinue; Get-ChildItem \"$env:USERPROFILE\\\\Miniconda3\\\\condabin\\\\conda.bat\" -ErrorAction SilentlyContinue)",
+      "PowerShell(cd \"c:\\\\Users\\\\abysm\\\\Amine Project\"; & \"$env:USERPROFILE\\\\miniconda3\\\\Scripts\\\\conda.exe\" run -n amine-project jupyter nbconvert --to notebook --execute --inplace \"CO2_chemical_solvents/src/01_EDA.ipynb\" --ExecutePreprocessor.timeout=60 2>&1)",
+      "PowerShell(python --version 2>&1)",
+      "PowerShell(conda env list 2>&1)"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+# Conda environment for the Amine Capture Playground.
+# Create it with:   conda env create -f environment.yml
+# Then activate:    conda activate amine-project
+name: amine-project
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pandas
+  - numpy
+  - scikit-learn
+  - rdkit
+  - matplotlib
+  - streamlit>=1.40
+  - xgboost          # used by the original paper's notebooks
+  - jupyter
+  - notebook
+  - git
