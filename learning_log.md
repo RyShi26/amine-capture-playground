@@ -169,3 +169,33 @@ Losing pKa — the single most important feature from Day 14 — costs ~0.17 of 
 - For the Day 19 AD check, should "in domain" mean the paper's bounding-box test, or is my simpler "is it a tertiary amine?" check actually the more important gate for this dataset?
 - The 1.0×-line chart implies MDEA-relative ratios are trustworthy even when both predictions are extrapolated — should the app refuse to show ratios for out-of-domain molecules instead of just hatching them?
 
+ask claude to draw moelcules, grab more data (moelcules) from open source and add to the model, KRR model, active learning, ani model
+
+---
+
+## Day 10 — 7/14/26 (Days 19–21: uncertainty, applicability domain, screening, GitHub)
+
+### Uncertainty quantification (added to the app)
+Every prediction now shows a **± band** = the standard deviation of the Random Forest's 100 trees. When the trees agree, trust it; when they scatter, don't. The big lesson: there are **two different error numbers**. MAE (0.15) is the model's *average* accuracy, the same for every prediction. The ± band is per-molecule. I tested whether tree-spread detects out-of-domain molecules — it *trends* right (MDEA 0.09 → benzylamine 0.24) but it's **noisy and unreliable** (in-domain DEAE 0.18 > out-of-domain MEA 0.16), so a tight band does NOT prove a molecule is safe. Kept it as a rough gauge and said so.
+
+### Day 19 — Applicability domain (`app/ad.py`)
+A model is only trustworthy on molecules like the ones it trained on. I built a **bounding-box** check (the paper's method): for each of 24 descriptors, is the molecule's value inside the min–max range of the 124 training molecules? Combined with a **structural gate** (training set is 100% tertiary amines). The app now gives a clear verdict — ✅ in domain / ⚠️ borderline (and lists which properties are out of range) / 🚫 out of domain. This directly answers a Week-4 rubric item ("is this molecule in the applicability domain?").
+
+### The "500+ molecules" question — answered honestly
+I wanted 500+ molecules for the model. Turns out the honest answer is **you can't add them as training data**: my target `CompRate_ylog` is *computed* by the paper's molecular-dynamics pipeline, which I can't run — and mixing in experimental rate constants (different scale) would break the model. BUT the repo already ships thousands of *unlabeled* candidate molecules in `screening/`. So I built **`candidate_library.csv`: 945 real amines, each scored by the model** (predicted rate + uncertainty + domain status). That's a legitimate 500+ molecule dataset used the right way — for *screening*, not fake training rows. **422 are predicted to beat MDEA; 210 of those are in-domain.** Top hit: hydroxyethyl-morpholine at ~3.2× MDEA.
+
+### Day 20 — Polished app: two tabs
+Refactored `amine_playground.py` into **🔬 Test a molecule** and **🏆 Screening leaderboard** (sortable table, in-domain filter, ×MDEA slider, drawings of the top 3). Had to convert the old `st.stop()` flow into functions with `return`, because `st.stop()` would have killed both tabs.
+
+### Day 21 — GitHub-ready
+Git wasn't installed, so I added it via conda. Created `README.md` (runs-from-scratch instructions), a curated `environment.yml`, and a `.gitignore` that keeps the 200 MB of screening CSVs and the rebuildable `model.pkl` out of the repo. First commit: 293 files, `227e5d8`. **Still to do: push to GitHub** — that needs my own GitHub account (create an empty repo, then `git remote add origin ... && git push`).
+
+### What I learned
+- **Model uncertainty ≠ out-of-domain.** Trees disagreeing and "never seen this kind of molecule" are related but different; I need both checks.
+- **Screening is not the same as training.** Predicting on unlabeled molecules to find leads is completely valid; adding them to training with guessed labels would be data leakage.
+- A `.gitignore` is a real design decision — what's *source* (keep) vs what's *generated* (rebuild).
+
+### Questions I have
+- Active learning (next time): can I use the uncertainty on the 945 candidates to pick which ones would be most valuable to simulate next?
+- Should the leaderboard also rank by regeneration energy (`dG_MD_ylog`), not just capture rate? A fast amine that's expensive to regenerate isn't actually a win.
+- How do I deploy this? Streamlit needs a live Python server, but the syllabus says Vercel (serverless) — is Streamlit Community Cloud the realistic path?
