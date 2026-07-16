@@ -16,3 +16,6 @@ dependencies:
   - jupyter
   - notebook
   - git
+  - pip
+  - pip:
+      - streamlit-ketcher   # 2D molecule drawing canvas (not on conda-forge)

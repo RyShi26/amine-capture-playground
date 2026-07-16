@@ -32,6 +32,13 @@ sys.path.insert(0, str(Path(__file__).parent))
 from features import featurize, mol_from_smiles
 from ad import check_domain, amine_class_counts
 
+# The molecule sketcher is an optional component — the app still works without it.
+try:
+    from streamlit_ketcher import st_ketcher
+    HAS_KETCHER = True
+except Exception:
+    HAS_KETCHER = False
+
 st.set_page_config(page_title="Amine Capture Playground", page_icon="🧪")
 
 APP_DIR = Path(__file__).parent
@@ -77,20 +84,13 @@ def predict_with_uncertainty(smi):
 
 
 # =====================================================================
-#  Tab 1 — test a single molecule
+#  Shared: given a SMILES, draw it and render the full prediction
 # =====================================================================
-def render_single_molecule():
-    st.write(
-        "Paste any amine's **SMILES string** — the app draws the molecule and predicts "
-        "how fast it captures CO2 versus the industrial benchmarks."
-    )
-    example = st.selectbox("Try an example…", list(EXAMPLES.keys()))
-    smiles = st.text_input("…or paste a SMILES string:", value=EXAMPLES[example])
+def render_prediction_for(smiles):
+    """Draw the molecule, then show AD verdict + prediction + comparison chart.
 
-    if not smiles.strip():
-        st.info("Waiting for a SMILES string. Try `CN(CCO)CCO` — that's MDEA.")
-        return
-
+    Used by both the 'Test a molecule' tab (SMILES typed) and the 'Build a
+    molecule' tab (SMILES drawn on the canvas)."""
     mol = mol_from_smiles(smiles)
     if mol is None:
         st.error(
@@ -170,6 +170,22 @@ def render_single_molecule():
   uncalibrated flag for molecules the model is unsure about.
 """
         )
+
+
+# =====================================================================
+#  Tab 1 — test a molecule by typing / pasting a SMILES
+# =====================================================================
+def render_single_molecule():
+    st.write(
+        "Paste any amine's **SMILES string** — the app draws the molecule and predicts "
+        "how fast it captures CO2 versus the industrial benchmarks."
+    )
+    example = st.selectbox("Try an example…", list(EXAMPLES.keys()))
+    smiles = st.text_input("…or paste a SMILES string:", value=EXAMPLES[example])
+    if not smiles.strip():
+        st.info("Waiting for a SMILES string. Try `CN(CCO)CCO` — that's MDEA.")
+        return
+    render_prediction_for(smiles)
 
 
 def _comparison_chart(pred, pred_std, bench, bench_preds, in_domain):
@@ -271,10 +287,53 @@ def render_leaderboard():
 
 
 # =====================================================================
+#  Tab 3 — build a molecule on a drawing canvas
+# =====================================================================
+STARTER_MOLECULES = {
+    "MDEA (the benchmark)": "CN(CCO)CCO",
+    "Blank canvas": "",
+    "Triethylamine (start simple)": "CCN(CC)CC",
+    "Top screening hit": "OCCN1CCOCC1",
+}
+
+
+def render_builder():
+    st.write(
+        "**Draw your own amine** and watch the model react. Use the canvas below — add atoms "
+        "and bonds, or start from a template and modify it. When you're happy, click **Apply** "
+        "and the app predicts its CO2 capture rate just like a real molecule."
+    )
+
+    if not HAS_KETCHER:
+        st.error(
+            "The drawing component isn't installed. Install it with:\n\n"
+            "    pip install streamlit-ketcher\n\nThen restart the app."
+        )
+        return
+
+    st.caption(
+        "💡 Tip: real training molecules are all **tertiary** amines — a nitrogen bonded to "
+        "three carbons and no H. Try building one and see if it lands *in the applicability "
+        "domain*. Add an –OH group (hydroxyl) and watch the prediction move."
+    )
+    template_name = st.selectbox("Start from…", list(STARTER_MOLECULES.keys()))
+    smiles = st_ketcher(STARTER_MOLECULES[template_name], height=400)
+
+    if not smiles or not smiles.strip():
+        st.info("Draw a molecule above (or pick a template) and click **Apply** to see the prediction.")
+        return
+
+    st.divider()
+    render_prediction_for(smiles)
+
+
+# =====================================================================
 st.title("Amine Capture Playground 🧪")
 
-tab1, tab2 = st.tabs(["🔬 Test a molecule", "🏆 Screening leaderboard"])
+tab1, tab2, tab3 = st.tabs(["🔬 Test a molecule", "🧬 Build a molecule", "🏆 Screening leaderboard"])
 with tab1:
     render_single_molecule()
 with tab2:
+    render_builder()
+with tab3:
     render_leaderboard()
