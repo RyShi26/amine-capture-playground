@@ -199,3 +199,25 @@ Git wasn't installed, so I added it via conda. Created `README.md` (runs-from-sc
 - Active learning (next time): can I use the uncertainty on the 945 candidates to pick which ones would be most valuable to simulate next?
 - Should the leaderboard also rank by regeneration energy (`dG_MD_ylog`), not just capture rate? A fast amine that's expensive to regenerate isn't actually a win.
 - How do I deploy this? Streamlit needs a live Python server, but the syllabus says Vercel (serverless) — is Streamlit Community Cloud the realistic path?
+
+---
+
+## Day 11 — 7/16/26 (Day 22: deployment prep)
+
+### What I did today
+Made the app deployable on **Streamlit Community Cloud** (not Vercel — Vercel is serverless and Streamlit needs a live Python server, so it doesn't fit). Two real problems the cloud exposes that don't show up locally:
+
+1. **The cloud has no conda and no `model.pkl`.** My `model.pkl` is gitignored (it's a generated file), so a fresh clone wouldn't have it. Fix: I made `load_model()` **rebuild the model on first run** if the pickle is missing — it trains from the committed training CSV in a few seconds and caches it. I tested this for real: deleted `model.pkl`, ran the app, and it rebuilt itself and gave the identical MDEA prediction (−0.379). To make that clean I refactored `build_model.py` so the training logic is an importable function (`train_deployable_bundle()`), not just a script.
+2. **The cloud installs with pip, not conda.** Added a `requirements.txt` (pip packages incl. `rdkit`, which is pip-installable now) alongside the conda `environment.yml`. Version *floors* not exact pins, so pip can resolve against whatever Python the cloud runs — and because the model is rebuilt on the cloud, there's no pickle-version-mismatch risk.
+
+### What I learned
+- **"Works on my machine" ≠ "works on deploy."** The two bugs (no pickle, no conda) were invisible locally — I only caught them by thinking about what the cloud actually clones and runs. Testing the fresh-deploy path by deleting `model.pkl` was the key move.
+- **Generated files shouldn't be in git, but the app must survive without them.** Rebuild-if-missing is a cleaner answer than committing a binary pickle that could break across library versions.
+
+### Still to do (needs my accounts, not code)
+- Push the repo to GitHub (public).
+- Connect it at share.streamlit.io → point at `app/amine_playground.py` → deploy.
+
+### Questions I have
+- The first page load on the cloud will be slow while it trains the model — is caching it with `@st.cache_resource` enough, or will the cloud restart the container often and retrain each time?
+- Should I pin exact versions eventually for a reproducible deploy, or are floors fine for a class project?
