@@ -221,3 +221,22 @@ Made the app deployable on **Streamlit Community Cloud** (not Vercel — Vercel 
 ### Questions I have
 - The first page load on the cloud will be slow while it trains the model — is caching it with `@st.cache_resource` enough, or will the cloud restart the container often and retrain each time?
 - Should I pin exact versions eventually for a reproducible deploy, or are floors fine for a class project?
+
+---
+
+## Day 11 (cont.) — Molecule builder (the "playground" feature)
+
+### What I did
+Added a **🧬 Build a molecule** tab — a real 2D drawing canvas where you sketch an amine atom-by-atom (or start from a template) and the model reacts live. Used the `streamlit-ketcher` component: it embeds a proper chemical sketcher and hands back a SMILES string, which flows straight into my existing predict → applicability-domain → comparison pipeline. To reuse that pipeline in two places (typed SMILES *and* drawn SMILES), I refactored the analysis into one shared function `render_prediction_for(smiles)`. App is now 3 tabs: Test / Build / Leaderboard.
+
+### What I learned
+- **A drawing UI is just another way to make a SMILES string.** The sketcher doesn't touch the model at all — it produces text, and everything downstream is code I already had. That's why the refactor into a shared function mattered: draw or type, same pipeline.
+- **Optional dependencies should fail soft.** I import the sketcher in a `try/except` and set a `HAS_KETCHER` flag, so if the component ever isn't installed the app still runs and the tab shows an install hint instead of crashing.
+- Added `streamlit-ketcher` to both `requirements.txt` (pip) and `environment.yml` (as a `pip:` sub-section, since it's not on conda-forge).
+
+### Honest note about the "Streamlit link"
+There still isn't a public link — the app only runs locally on my computer (http://localhost:8501). Getting a shareable link needs *me* to push the repo to GitHub and connect it at share.streamlit.io; Claude can't do that part because it needs my accounts.
+
+### Questions I have
+- The ketcher canvas is a JavaScript component — will it work the same once deployed to Streamlit Cloud, or are there extra steps for custom components?
+- Should the builder warn *while you draw* (e.g. "that's a primary amine, out of domain") instead of only after you click Apply?
