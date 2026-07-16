@@ -240,3 +240,25 @@ There still isn't a public link — the app only runs locally on my computer (ht
 ### Questions I have
 - The ketcher canvas is a JavaScript component — will it work the same once deployed to Streamlit Cloud, or are there extra steps for custom components?
 - Should the builder warn *while you draw* (e.g. "that's a primary amine, out of domain") instead of only after you click Apply?
+
+---
+
+## Day 11 (cont.) — 3D molecule viewer
+
+### What I did
+Added a **🧊 View in 3D** toggle (in both the Test and Build tabs). RDKit computes a 3D shape of the molecule — `AddHs` → `EmbedMolecule` (ETKDG) → force-field optimize (MMFF, UFF fallback) → a conformer — and `py3Dmol` renders it as an interactive, auto-spinning ball-and-stick model you can rotate and zoom. New module `app/viz3d.py`.
+
+### The distinction I had to get right
+**2D is input, 3D is output.** You still *draw* in 2D (drawing in true 3D would be huge work and pointless). The 3D is just a nicer *view* of whatever you built. And the 3D shape is a **computed low-energy conformer** — a force-field guess of how the molecule folds up, not an experimentally measured structure. Said so in a caption.
+
+### A real bug the test caught
+MDEA is the default molecule in *both* the Test and Build tabs, and both tabs render every rerun. My 3D toggle used `key=f"3d_{smiles}"` — so the same molecule in two tabs made **two widgets with the same key**, which Streamlit refuses (`StreamlitDuplicateElementKey`). Fix: pass a `key_prefix` ("test" / "build") into the shared function so each tab's widgets are unique. I'd never have caught this by only clicking around one tab — the automated app-test surfaced it.
+
+### What I learned
+- **Widget keys must be globally unique, and tabs don't isolate them.** All tabs execute on every run, so a key that's unique *within* a tab can still collide *across* tabs.
+- Cleaned up a `use_container_width` deprecation (Streamlit wants `width="stretch"` now).
+- Also learned the hard way: **leftover `streamlit run` processes pile up and squat on port 8501**, so the browser can show stale code. Always kill old servers before launching a new one.
+
+### Questions I have
+- The 3D viewer loads 3Dmol.js from a CDN — will that work on Streamlit Cloud, or should I bundle it for a fully offline app?
+- Could I show the CO2 molecule *approaching* the amine's nitrogen in 3D, to explain the capture reaction visually? (syllabus idea: "how an amine grabs CO2")
