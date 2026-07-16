@@ -76,3 +76,25 @@ Then open http://localhost:8501.
 
 Predictions are leads, not verdicts. The screening leaderboard ranks candidates worth
 confirming with simulation or experiment — it is not a claim that they *will* beat MDEA.
+
+---
+
+## Deploy (Streamlit Community Cloud)
+
+The app is deployed on **Streamlit Community Cloud** (free). Vercel isn't used because
+Streamlit needs a persistent Python server, while Vercel is serverless.
+
+To deploy your own copy:
+
+1. Push this repo to GitHub (public).
+2. Go to [share.streamlit.io](https://share.streamlit.io), sign in with GitHub.
+3. **New app** → pick this repo, branch `main`, main file `app/amine_playground.py`.
+4. Deploy. The cloud installs `requirements.txt` (pip, incl. RDKit) and runs the app.
+
+Notes:
+- `app/model.pkl` is **not** committed — the app rebuilds it on first run from the
+  committed training CSV (`load_model()` in `app/amine_playground.py`). So a fresh deploy
+  works with no extra steps; the first page load just takes a few seconds longer.
+- The screening leaderboard reads the committed `app/candidate_library.csv`, so it works on
+  the cloud without the (gitignored, ~200 MB) raw screening files.
+- `requirements.txt` is for the cloud (pip); `environment.yml` is for local dev (conda).

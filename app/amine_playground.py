@@ -1,4 +1,4 @@
-# Amine Capture Playground — Days 17-20
+# Amine Capture Playground 
 #
 # Tab 1 "Test a molecule": paste a SMILES -> draw it -> predict its CO2 capture
 #   rate with an uncertainty band and an applicability-domain check, compared to
@@ -49,8 +49,15 @@ EXAMPLES = {
 
 @st.cache_resource
 def load_model():
-    with open(APP_DIR / "model.pkl", "rb") as f:
-        return pickle.load(f)
+    # On a fresh deploy (e.g. Streamlit Cloud) the pickle isn't in the repo — the
+    # app rebuilds it once from the committed training CSV. Locally it just loads.
+    path = APP_DIR / "model.pkl"
+    if path.exists():
+        with open(path, "rb") as f:
+            return pickle.load(f)
+    from build_model import train_deployable_bundle
+    with st.spinner("First run: training the model (a few seconds)…"):
+        return train_deployable_bundle(save=True)
 
 
 @st.cache_data

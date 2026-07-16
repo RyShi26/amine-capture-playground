@@ -1,4 +1,4 @@
-# Applicability domain (AD) — Day 19.
+# Applicability domain
 #
 # A model can only be trusted on molecules similar to the ones it trained on.
 # "Applicability domain" is the region of chemistry the model has actually seen.

@@ -1,4 +1,4 @@
-# Day 16 — Streamlit hello world
+# Streamlit hello world
 # Run me from the project root with:  streamlit run app/hello_streamlit.py
 #
 # The one mental model that explains ALL of Streamlit:

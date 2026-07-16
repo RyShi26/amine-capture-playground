@@ -1,0 +1,9 @@
+# Pip dependencies for deploying the Streamlit app (Streamlit Community Cloud).
+# The conda environment.yml is for local development; the cloud uses this file.
+# Version floors (not exact pins) so pip can resolve against the cloud's Python.
+streamlit>=1.40
+scikit-learn>=1.4
+pandas>=2.0
+numpy>=1.26
+matplotlib>=3.8
+rdkit>=2023.9

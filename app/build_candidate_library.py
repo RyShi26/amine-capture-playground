@@ -1,4 +1,4 @@
-# Build the candidate library (the "500+ molecules") — screening, done honestly.
+# Build the candidate library (the "500+ molecules") 
 #
 # These molecules come from the repo's screening/ set: real amine structures the
 # paper generated but never labeled. We do NOT add them to the training data
