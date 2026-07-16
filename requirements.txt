@@ -8,3 +8,4 @@ numpy>=1.26
 matplotlib>=3.8
 rdkit>=2023.9
 streamlit-ketcher>=0.0.1   # 2D molecule drawing canvas for the "Build a molecule" tab
+py3Dmol>=2.0              # interactive 3D molecule viewer

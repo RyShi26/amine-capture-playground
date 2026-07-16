@@ -26,11 +26,13 @@ if not st.runtime.exists():
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import streamlit.components.v1 as components
 from rdkit.Chem import Draw, rdMolDescriptors
 
 sys.path.insert(0, str(Path(__file__).parent))
 from features import featurize, mol_from_smiles
 from ad import check_domain, amine_class_counts
+from viz3d import mol_to_3d_html
 
 # The molecule sketcher is an optional component — the app still works without it.
 try:
@@ -86,11 +88,12 @@ def predict_with_uncertainty(smi):
 # =====================================================================
 #  Shared: given a SMILES, draw it and render the full prediction
 # =====================================================================
-def render_prediction_for(smiles):
+def render_prediction_for(smiles, key_prefix="test"):
     """Draw the molecule, then show AD verdict + prediction + comparison chart.
 
     Used by both the 'Test a molecule' tab (SMILES typed) and the 'Build a
-    molecule' tab (SMILES drawn on the canvas)."""
+    molecule' tab (SMILES drawn). `key_prefix` keeps widget keys unique across
+    tabs — the same molecule can appear in both at once."""
     mol = mol_from_smiles(smiles)
     if mol is None:
         st.error(
@@ -104,7 +107,17 @@ def render_prediction_for(smiles):
 
     left, right = st.columns([1, 1])
     with left:
-        st.image(Draw.MolToImage(mol, size=(380, 300)), caption=f"`{smiles.strip()}`")
+        show_3d = st.toggle("🧊 View in 3D", value=False, key=f"3d_{key_prefix}_{smiles}")
+        if show_3d:
+            html = mol_to_3d_html(mol)
+            if html:
+                components.html(html, height=380)
+                st.caption("Drag to rotate · scroll to zoom. Shape is a computed low-energy conformer.")
+            else:
+                st.image(Draw.MolToImage(mol, size=(380, 300)), caption=f"`{smiles.strip()}`")
+                st.caption("(Couldn't build a 3D shape for this one — showing 2D.)")
+        else:
+            st.image(Draw.MolToImage(mol, size=(380, 300)), caption=f"`{smiles.strip()}`")
     with right:
         st.markdown("**Molecule facts**")
         st.markdown(f"- Formula: **{rdMolDescriptors.CalcMolFormula(mol)}**")
@@ -185,7 +198,7 @@ def render_single_molecule():
     if not smiles.strip():
         st.info("Waiting for a SMILES string. Try `CN(CCO)CCO` — that's MDEA.")
         return
-    render_prediction_for(smiles)
+    render_prediction_for(smiles, key_prefix="test")
 
 
 def _comparison_chart(pred, pred_std, bench, bench_preds, in_domain):
@@ -265,7 +278,7 @@ def render_leaderboard():
             "std_smiles": "SMILES", "vs_MDEA_x": "× MDEA",
             "uncertainty_std": "± (log units)", "n_props_outside": "props out of range",
         }),
-        use_container_width=True, height=320,
+        width="stretch", height=320,
     )
 
     st.subheader("Top 3 candidates")
@@ -324,7 +337,7 @@ def render_builder():
         return
 
     st.divider()
-    render_prediction_for(smiles)
+    render_prediction_for(smiles, key_prefix="build")
 
 
 # =====================================================================

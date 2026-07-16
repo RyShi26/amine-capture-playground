@@ -19,3 +19,4 @@ dependencies:
   - pip
   - pip:
       - streamlit-ketcher   # 2D molecule drawing canvas (not on conda-forge)
+      - py3Dmol             # interactive 3D molecule viewer
