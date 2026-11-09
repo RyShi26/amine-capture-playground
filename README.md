@@ -34,7 +34,10 @@ rate, and screen new structures for ones that might beat MDEA.
 | `app/build_model.py` | Train + cross-validate the app's model, save `model.pkl` |
 | `app/build_candidate_library.py` | Score 945 screening candidates → `candidate_library.csv` |
 | `app/ad.py` | Applicability-domain check (is a molecule in the region the model learned?) |
-| `app/amine_playground.py` | **The Streamlit app** — test a molecule, or browse the screening leaderboard |
+| `app/units.py` | The target's sign convention (`CompRate_ylog` — **lower is faster**), in one place |
+| `app/amine_playground.py` | **The Streamlit app** — test a molecule, build one, or browse the screening leaderboard |
+| `app/screen_candidates.py` | Day 23 analysis: a real shortlist (novelty + domain + uncertainty + regeneration trade-off), not just "biggest predicted number" |
+| `results_screening/` | Output of the above: `candidates_scored.csv` (all 945, fully annotated) and `shortlist.csv` (the 89 that survive every filter) |
 | `learning_log.md` | Daily log of what was built and learned |
 
 ---
@@ -46,11 +49,15 @@ rate, and screen new structures for ones that might beat MDEA.
 conda env create -f environment.yml
 conda activate amine-project
 
-# 2. Build the model and the candidate library (both are generated, not committed)
+# 2. Build the model (generated, not committed — candidate_library.csv IS committed,
+#    so you only need to re-run this if you change the model or the screening set)
 python app/build_model.py
 python app/build_candidate_library.py
 
-# 3. Launch the app
+# 3. (Optional) Run the Day 23 screening analysis -> results_screening/
+python app/screen_candidates.py
+
+# 4. Launch the app
 streamlit run app/amine_playground.py
 ```
 
@@ -79,12 +86,39 @@ confirming with simulation or experiment — it is not a claim that they *will* 
 
 ---
 
+## Screening results, honestly
+
+Of the 945 screening candidates, **522** are predicted to beat MDEA — but a "top predicted
+number" leaderboard hides two problems: **124 of the 945 are the same molecules the model
+trained on** (a high score there is memorization, not discovery), and the ± uncertainty band
+means some of the remaining 522 only "beat" MDEA within the model's noise.
+
+`app/screen_candidates.py` runs the real funnel:
+
+| Filter | Candidates remaining |
+|---|---|
+| Scored | 945 |
+| Predicted faster than MDEA | 522 |
+| …and not a training molecule | 453 |
+| …and inside the applicability domain | 295 |
+| …and still faster even at the pessimistic end of the error bar | **89** |
+
+The top candidate, `OCCCN1CCCCC1CO` (a hydroxymethyl-piperidine), is predicted at **2.26×
+MDEA** (conservatively, 1.63×). The script also trains a second model for `dG_MD_ylog`
+(regeneration energy — capture speed and regeneration cost are ~96% correlated, the core
+trade-off in amine scrubbing) and ranks the same 89 survivors by *speed relative to their
+binding strength*, not raw speed — a better argument for "interesting" than the biggest
+number alone. Full output: `results_screening/shortlist.csv`.
+
+---
+
 ## Deploy (Streamlit Community Cloud)
 
-The app is deployed on **Streamlit Community Cloud** (free). Vercel isn't used because
-Streamlit needs a persistent Python server, while Vercel is serverless.
+The app is built to deploy on **Streamlit Community Cloud** (free) — not yet pushed there as
+of this commit, but ready to be. Vercel isn't used because Streamlit needs a persistent Python
+server, while Vercel is serverless.
 
-To deploy your own copy:
+To deploy it:
 
 1. Push this repo to GitHub (public).
 2. Go to [share.streamlit.io](https://share.streamlit.io), sign in with GitHub.

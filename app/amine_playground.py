@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from features import featurize, mol_from_smiles
 from ad import check_domain, amine_class_counts
 from viz3d import mol_to_3d_html
+from units import rate_ratio, YLOG_LABEL
 
 # The molecule sketcher is an optional component — the app still works without it.
 try:
@@ -52,7 +53,8 @@ EXAMPLES = {
     "DEAE (fast tertiary amine)": "CCN(CC)CCO",
     "AEEA (diamine candidate)": "NCCNCCO",
     "AMP (hindered primary)": "CC(C)(N)CO",
-    "Top screening hit (hydroxyethyl-morpholine)": "OCCN1CCOCC1",
+    "Top screening hit (hydroxymethyl-piperidine)": "OCCCN1CCCCC1CO",
+    "Hydroxyethyl-morpholine (weak base, slow)": "OCCN1CCOCC1",
 }
 
 
@@ -149,9 +151,9 @@ def render_prediction_for(smiles, key_prefix="test"):
     else:
         st.error(f"🚫 **Out of applicability domain:** {domain['reason']}")
 
-    vs_mdea = 10 ** (pred - bench_preds["MDEA"])
+    vs_mdea = rate_ratio(pred, bench_preds["MDEA"])
     st.metric(
-        label="CompRate_ylog (higher = faster capture)",
+        label=YLOG_LABEL,
         value=f"{pred:.3f} ± {pred_std:.3f}",
         delta=f"≈{vs_mdea:.1f}× MDEA" if vs_mdea >= 1 else f"≈{1/vs_mdea:.1f}× slower than MDEA",
     )
@@ -207,9 +209,11 @@ def _comparison_chart(pred, pred_std, bench, bench_preds, in_domain):
     means = [pred] + list(bench_preds.values())
     stds = [pred_std] + [bench[n][1] for n in bench_preds]
     mdea_mean = bench_preds["MDEA"]
-    rel = [10 ** (m - mdea_mean) for m in means]
-    rel_lo = [r - 10 ** (m - s - mdea_mean) for r, m, s in zip(rel, means, stds)]
-    rel_hi = [10 ** (m + s - mdea_mean) - r for r, m, s in zip(rel, means, stds)]
+    # Lower ylog = faster, so the *high* end of a molecule's speed band comes from
+    # its mean minus one std, not plus. See app/units.py.
+    rel = [rate_ratio(m, mdea_mean) for m in means]
+    rel_lo = [r - rate_ratio(m + s, mdea_mean) for r, m, s in zip(rel, means, stds)]
+    rel_hi = [rate_ratio(m - s, mdea_mean) - r for r, m, s in zip(rel, means, stds)]
     trusted = [in_domain, False, False, True, False]  # MEA/DEA/PZ are non-tertiary → extrapolated
 
     order = np.argsort(rel)
@@ -249,34 +253,44 @@ def render_leaderboard():
         return
 
     st.write(
-        "The model scored **945 candidate amines** from the paper's screening set — "
-        "real structures it never trained on. Here are the ones predicted to capture "
-        "CO2 faster than the MDEA benchmark. These are *predictions*, not measurements: "
-        "the best next step would be to simulate the top hits to confirm them."
+        "The model scored **945 candidate amines** from the paper's screening set. Most of "
+        "them are genuinely new structures, but **124 are the same molecules the model trained "
+        "on** — scoring well on those just means the model memorized their answer, not that it "
+        "discovered anything. The filters below separate honest predictions from that. These "
+        "are *predictions*, not measurements: the best next step would be to simulate the top "
+        "hits to confirm them."
     )
 
     n_total = len(df)
+    novel = ~df["is_training_molecule"]
     n_beat = int((df["vs_MDEA_x"] > 1).sum())
-    n_beat_dom = int(((df["vs_MDEA_x"] > 1) & df["in_domain"]).sum())
+    n_beat_dom_novel = int(((df["vs_MDEA_x"] > 1) & df["in_domain"] & novel).sum())
     c1, c2, c3 = st.columns(3)
     c1.metric("Candidates scored", f"{n_total}")
     c2.metric("Predicted to beat MDEA", f"{n_beat}")
-    c3.metric("…and in applicability domain", f"{n_beat_dom}")
+    c3.metric("…in-domain AND genuinely novel", f"{n_beat_dom_novel}")
 
     only_domain = st.checkbox("Show only in-applicability-domain candidates (recommended)", value=True)
+    only_novel = st.checkbox(
+        "Exclude training molecules (recommended — otherwise it's not a discovery)", value=True
+    )
     min_x = st.slider("Minimum predicted speed vs MDEA (×)", 1.0, 3.0, 1.0, step=0.1)
 
     view = df.copy()
     if only_domain:
         view = view[view["in_domain"]]
+    if only_novel:
+        view = view[~view["is_training_molecule"]]
     view = view[view["vs_MDEA_x"] >= min_x].reset_index(drop=True)
     st.write(f"**{len(view)}** candidates match your filters.")
 
     st.dataframe(
-        view[["std_smiles", "vs_MDEA_x", "uncertainty_std", "domain", "n_props_outside"]]
+        view[["std_smiles", "vs_MDEA_x", "uncertainty_std", "domain", "n_props_outside",
+              "is_training_molecule"]]
         .rename(columns={
             "std_smiles": "SMILES", "vs_MDEA_x": "× MDEA",
             "uncertainty_std": "± (log units)", "n_props_outside": "props out of range",
+            "is_training_molecule": "is a training molecule",
         }),
         width="stretch", height=320,
     )
@@ -306,7 +320,7 @@ STARTER_MOLECULES = {
     "MDEA (the benchmark)": "CN(CCO)CCO",
     "Blank canvas": "",
     "Triethylamine (start simple)": "CCN(CC)CC",
-    "Top screening hit": "OCCN1CCOCC1",
+    "Top screening hit": "OCCCN1CCCCC1CO",
 }
 
 

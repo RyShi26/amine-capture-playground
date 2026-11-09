@@ -184,6 +184,11 @@ A model is only trustworthy on molecules like the ones it trained on. I built a 
 ### The "500+ molecules" question — answered honestly
 I wanted 500+ molecules for the model. Turns out the honest answer is **you can't add them as training data**: my target `CompRate_ylog` is *computed* by the paper's molecular-dynamics pipeline, which I can't run — and mixing in experimental rate constants (different scale) would break the model. BUT the repo already ships thousands of *unlabeled* candidate molecules in `screening/`. So I built **`candidate_library.csv`: 945 real amines, each scored by the model** (predicted rate + uncertainty + domain status). That's a legitimate 500+ molecule dataset used the right way — for *screening*, not fake training rows. **422 are predicted to beat MDEA; 210 of those are in-domain.** Top hit: hydroxyethyl-morpholine at ~3.2× MDEA.
 
+> **Correction, added later (see Day 23):** these specific numbers and the "top hit" molecule
+> turned out to be backwards — `CompRate_ylog` is on a *lower-is-faster* scale, and the sort was
+> descending. Left here unedited as the honest record of what I believed at the time; Day 23
+> explains the bug and the fix.
+
 ### Day 20 — Polished app: two tabs
 Refactored `amine_playground.py` into **🔬 Test a molecule** and **🏆 Screening leaderboard** (sortable table, in-domain filter, ×MDEA slider, drawings of the top 3). Had to convert the old `st.stop()` flow into functions with `return`, because `st.stop()` would have killed both tabs.
 
