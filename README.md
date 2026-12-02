@@ -119,14 +119,13 @@ number alone. Full output: `results_screening/shortlist.csv`.
 
 ## Deploy (Streamlit Community Cloud)
 
-The app is built to deploy on **Streamlit Community Cloud** (free) — not yet pushed there as
-of this commit, but ready to be. Vercel isn't used because Streamlit needs a persistent Python
-server, while Vercel is serverless.
+The app runs on **Streamlit Community Cloud** (free). Vercel isn't used because Streamlit needs
+a persistent Python server, while Vercel is serverless.
 
 To deploy it:
 
 1. Push this repo to GitHub (public).
-2. Go to [share.streamlit.io](https://share.streamlit.io), sign in with GitHub.
+2. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
 3. **New app** → pick this repo, branch `main`, main file `app/amine_playground.py`.
 4. Deploy. The cloud installs `requirements.txt` (pip, incl. RDKit) and runs the app.
 
