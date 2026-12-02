@@ -17,7 +17,7 @@ references, in research-paper form.
 
 ---
 
-## The science in one paragraph
+## The Science (in a brief paragraph)
 
 Power plants and factories emit CO2. Amine scrubbing captures it: a liquid amine grabs CO2,
 then is heated to release it and be reused. The design tension is a trade-off — capture CO2
@@ -73,7 +73,7 @@ Then open http://localhost:8501.
 
 ---
 
-## The model, honestly
+## The model
 
 - **Algorithm:** Random Forest regressor (scikit-learn).
 - **Target:** `CompRate_ylog`, a log-scale CO2 capture rate.
@@ -91,7 +91,7 @@ confirming with simulation or experiment — it is not a claim that they *will* 
 
 ---
 
-## Screening results, honestly
+## Screening results
 
 Of the 945 screening candidates, **522** are predicted to beat MDEA — but a "top predicted
 number" leaderboard hides two problems: **124 of the 945 are the same molecules the model
