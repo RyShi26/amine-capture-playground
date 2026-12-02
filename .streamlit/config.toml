@@ -1,0 +1,6 @@
+# App-wide theme. See https://docs.streamlit.io/develop/api-reference/configuration/config.toml
+# Inter is a clean, neutral sans-serif used by most professional dashboards/web apps
+# (replaces Streamlit's default font for a less "demo app" look).
+[theme]
+font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"

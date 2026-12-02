@@ -1,5 +1,7 @@
 # Amine Capture Playground
 
+By Ryan Shi · Mentored by Dr. Hongliang Xin, Virginia Tech
+
 A machine-learning project on **CO2 capture by amine solvents**: learn from known amines,
 predict which molecular structures capture CO2 fastest, and explore candidates in an
 interactive app that compares them against the industrial benchmark **MDEA**
@@ -9,6 +11,9 @@ Built on the dataset and notebooks from
 [Rolov et al., *CO2_chemical_solvents*](https://github.com/AxelRolov/CO2_chemical_solvents)
 ("Design of new chemical solvents for CO2 absorption using molecular simulations and
 machine learning").
+
+**Full write-up:** [RESEARCH.md](RESEARCH.md) — background, methods, results, limitations, and
+references, in research-paper form.
 
 ---
 
@@ -26,6 +31,7 @@ rate, and screen new structures for ones that might beat MDEA.
 
 | Path | What it is |
 |------|-----------|
+| `RESEARCH.md` | The full research write-up — background, methods, results, limitations, references |
 | `CO2_chemical_solvents/data/` | Learning set — **124 tertiary amines** with computed targets (`CompRate_ylog`, `dG_MD_ylog`) and molecular descriptors |
 | `CO2_chemical_solvents/data/curated_amines.csv` | Hand-curated set of 10 named industrial amines with **literature sources (DOIs)** |
 | `CO2_chemical_solvents/src/01_EDA.ipynb` | Exploratory data analysis: cleaning, outliers, correlations |
@@ -36,9 +42,8 @@ rate, and screen new structures for ones that might beat MDEA.
 | `app/ad.py` | Applicability-domain check (is a molecule in the region the model learned?) |
 | `app/units.py` | The target's sign convention (`CompRate_ylog` — **lower is faster**), in one place |
 | `app/amine_playground.py` | **The Streamlit app** — test a molecule, build one, or browse the screening leaderboard |
-| `app/screen_candidates.py` | Day 23 analysis: a real shortlist (novelty + domain + uncertainty + regeneration trade-off), not just "biggest predicted number" |
+| `app/screen_candidates.py` | Builds a real shortlist (novelty + domain + uncertainty + regeneration trade-off filters), not just "biggest predicted number" |
 | `results_screening/` | Output of the above: `candidates_scored.csv` (all 945, fully annotated) and `shortlist.csv` (the 89 that survive every filter) |
-| `learning_log.md` | Daily log of what was built and learned |
 
 ---
 
@@ -54,7 +59,7 @@ conda activate amine-project
 python app/build_model.py
 python app/build_candidate_library.py
 
-# 3. (Optional) Run the Day 23 screening analysis -> results_screening/
+# 3. (Optional) Run the full screening analysis -> results_screening/
 python app/screen_candidates.py
 
 # 4. Launch the app

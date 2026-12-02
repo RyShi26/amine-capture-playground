@@ -15,3 +15,6 @@ CO2_chemical_solvents/screening/*.xlsx
 
 # App model artifact is rebuilt by app/build_model.py — keep it out of git
 app/model.pkl
+
+# Personal deliverables (e.g. the application-ready Word doc) — not project source
+*.docx

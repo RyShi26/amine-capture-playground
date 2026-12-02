@@ -42,7 +42,7 @@ try:
 except Exception:
     HAS_KETCHER = False
 
-st.set_page_config(page_title="Amine Capture Playground", page_icon="🧪")
+st.set_page_config(page_title="Amine Capture Playground", page_icon=":material/science:")
 
 APP_DIR = Path(__file__).parent
 
@@ -109,7 +109,7 @@ def render_prediction_for(smiles, key_prefix="test"):
 
     left, right = st.columns([1, 1])
     with left:
-        show_3d = st.toggle("🧊 View in 3D", value=False, key=f"3d_{key_prefix}_{smiles}")
+        show_3d = st.toggle("View in 3D", value=False, key=f"3d_{key_prefix}_{smiles}")
         if show_3d:
             html = mol_to_3d_html(mol)
             if html:
@@ -142,14 +142,14 @@ def render_prediction_for(smiles, key_prefix="test"):
     domain = check_domain(smiles, bundle["ad_ranges"])
     in_domain = domain["in_domain"]
     if domain["verdict"] == "in domain":
-        st.success(f"✅ **In applicability domain** — {domain['reason']}")
+        st.success(f"**In applicability domain** — {domain['reason']}")
     elif domain["verdict"] == "borderline":
-        st.warning(f"⚠️ **Borderline (extrapolation):** {domain['reason']}")
+        st.warning(f"**Borderline (extrapolation):** {domain['reason']}")
         with st.expander(f"Which {domain['n_outside']} properties are out of range?"):
             for name, val, lo, hi in domain["outside"]:
                 st.markdown(f"- `{name}` = {val:.2f}, but training molecules span {lo:.2f} – {hi:.2f}")
     else:
-        st.error(f"🚫 **Out of applicability domain:** {domain['reason']}")
+        st.error(f"**Out of applicability domain:** {domain['reason']}")
 
     vs_mdea = rate_ratio(pred, bench_preds["MDEA"])
     st.metric(
@@ -307,7 +307,7 @@ def render_leaderboard():
             st.caption(f"`{r['std_smiles']}`")
 
     st.caption(
-        "⚠️ Screening logic, not a verdict: a high predicted number is a *lead*, not proof. "
+        "Screening logic, not a verdict: a high predicted number is a *lead*, not proof. "
         "A real shortlist also weighs regeneration energy, stability, and cost — and confirms "
         "the top hits with simulation or experiment."
     )
@@ -339,7 +339,7 @@ def render_builder():
         return
 
     st.caption(
-        "💡 Tip: real training molecules are all **tertiary** amines — a nitrogen bonded to "
+        "Tip: real training molecules are all **tertiary** amines — a nitrogen bonded to "
         "three carbons and no H. Try building one and see if it lands *in the applicability "
         "domain*. Add an –OH group (hydroxyl) and watch the prediction move."
     )
@@ -355,9 +355,9 @@ def render_builder():
 
 
 # =====================================================================
-st.title("Amine Capture Playground 🧪")
+st.title("Amine Capture Playground")
 
-tab1, tab2, tab3 = st.tabs(["🔬 Test a molecule", "🧬 Build a molecule", "🏆 Screening leaderboard"])
+tab1, tab2, tab3 = st.tabs(["Test a molecule", "Build a molecule", "Screening leaderboard"])
 with tab1:
     render_single_molecule()
 with tab2:
