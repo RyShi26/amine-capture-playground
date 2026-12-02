@@ -62,7 +62,8 @@ print(f"  MDEA reference prediction = {mdea_pred:.3f}")
 rows = []
 skipped = 0
 for i, smi in enumerate(sorted(smiles_set), start=1):
-    if mol_from_smiles(smi) is None:
+    mol = mol_from_smiles(smi)
+    if mol is None:
         skipped += 1
         continue
     pred, std = predict_with_uncertainty(smi)
@@ -77,7 +78,7 @@ for i, smi in enumerate(sorted(smiles_set), start=1):
         "domain": dom["verdict"],
         "in_domain": dom["in_domain"],
         "n_props_outside": dom["n_outside"],
-        "is_training_molecule": canonical(smi) in train_canon,
+        "is_training_molecule": Chem.MolToSmiles(mol) in train_canon,
     })
     if i % 200 == 0:
         print(f"  scored {i}/{len(smiles_set)}")

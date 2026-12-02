@@ -26,7 +26,7 @@ from sklearn.ensemble import RandomForestRegressor
 
 sys.path.insert(0, str(Path(__file__).parent))
 from features import featurize
-from build_model import load_training, pooled_cv
+from build_model import pooled_cv
 from units import rate_ratio
 
 APP_DIR = Path(__file__).parent
@@ -47,7 +47,12 @@ def main():
     rate_model = bundle["model"]
 
     train = pd.read_csv(DATA)
-    X = np.vstack([featurize(s) for s in train.std_smiles])
+    feats = [featurize(s) for s in train.std_smiles]
+    keep = [f is not None for f in feats]
+    if not all(keep):
+        print(f"  skipping {keep.count(False)} unparseable training SMILES")
+        train = train[keep].reset_index(drop=True)
+    X = np.vstack([f for f, k in zip(feats, keep) if k])
 
     # ---- a second model, for the regeneration side of the trade-off ----------
     print("Training the dG (binding strength) model...")
