@@ -2,6 +2,8 @@
 
 By Ryan Shi · Mentored by Dr. Hongliang Xin, Virginia Tech
 
+**Live app:** https://amine-capture-playground.streamlit.app/
+
 A machine-learning project on **CO2 capture by amine solvents**: learn from known amines,
 predict which molecular structures capture CO2 fastest, and explore candidates in an
 interactive app that compares them against the industrial benchmark **MDEA**
@@ -119,10 +121,11 @@ number alone. Full output: `results_screening/shortlist.csv`.
 
 ## Deploy (Streamlit Community Cloud)
 
-The app runs on **Streamlit Community Cloud** (free). Vercel isn't used because Streamlit needs
-a persistent Python server, while Vercel is serverless.
+The app is live at **https://amine-capture-playground.streamlit.app/**, hosted on
+**Streamlit Community Cloud** (free). Vercel isn't used because Streamlit needs a persistent
+Python server, while Vercel is serverless.
 
-To deploy it:
+To deploy your own copy:
 
 1. Push this repo to GitHub (public).
 2. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
