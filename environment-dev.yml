@@ -1,5 +1,6 @@
-# Conda environment for the Amine Capture Playground.
-# Create it with:   conda env create -f environment.yml
+# Conda environment for the Amine Capture Playground (local development only --
+# deliberately not named environment.yml; see requirements.txt for why).
+# Create it with:   conda env create -f environment-dev.yml
 # Then activate:    conda activate amine-project
 name: amine-project
 channels:

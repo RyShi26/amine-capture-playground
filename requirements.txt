@@ -1,5 +1,8 @@
 # Pip dependencies for deploying the Streamlit app (Streamlit Community Cloud).
-# The conda environment.yml is for local development; the cloud uses this file.
+# The conda environment-dev.yml is for local development; the cloud uses this file.
+# (Deliberately NOT named environment.yml -- Streamlit Cloud auto-detects that filename
+# at the repo root and solves a full conda environment instead, which can hang for a
+# very long time. Keep the conda file under a different name so the cloud uses this one.)
 # Version floors (not exact pins) so pip can resolve against the cloud's Python.
 streamlit>=1.40
 scikit-learn>=1.4

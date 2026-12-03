@@ -51,7 +51,7 @@ rate, and screen new structures for ones that might beat MDEA.
 
 ```bash
 # 1. Create and activate the environment
-conda env create -f environment.yml
+conda env create -f environment-dev.yml
 conda activate amine-project
 
 # 2. Build the model (generated, not committed — candidate_library.csv IS committed,
@@ -135,4 +135,8 @@ Notes:
   works with no extra steps; the first page load just takes a few seconds longer.
 - The screening leaderboard reads the committed `app/candidate_library.csv`, so it works on
   the cloud without the (gitignored, ~200 MB) raw screening files.
-- `requirements.txt` is for the cloud (pip); `environment.yml` is for local dev (conda).
+- `requirements.txt` is for the cloud (pip); `environment-dev.yml` is for local dev (conda).
+  **Important:** keep the conda file named something other than `environment.yml` — Streamlit
+  Community Cloud auto-detects a root-level `environment.yml` and switches to solving a full
+  conda environment instead of using `requirements.txt`, which can hang for 30+ minutes
+  resolving conda-forge packages (this happened on first deploy; renaming the file fixed it).
