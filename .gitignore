@@ -21,3 +21,6 @@ app/model.pkl
 
 # Personal deliverables (e.g. the application-ready Word doc) — not project source
 *.docx
+
+# Personal day-by-day journal, incomplete and superseded by RESEARCH.md — kept locally only
+learning_log.md
