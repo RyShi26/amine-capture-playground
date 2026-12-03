@@ -31,7 +31,7 @@ its predicted performance, uncertainty, and trustworthiness in real time.
 Post-combustion carbon capture using aqueous amine solvents works by circulating a liquid
 amine through flue gas, where it chemically binds CO2, then heating that liquid to release the
 CO2 (as a concentrated stream for storage or use) and regenerate the amine for reuse. The
-central engineering tension is that **capture speed and regeneration cost are coupled**: an
+central engineering tension is that capture speed and regeneration cost are coupled: an
 amine basic enough to grab CO2 quickly also tends to hold onto it tightly, so driving the CO2
 back off takes more energy. Industrial practice has mostly settled on a small handful of amines
 (MEA, DEA, MDEA, piperazine) that balance this trade-off reasonably well, each with known
@@ -41,13 +41,13 @@ larger space of candidate molecular structures for amines that beat this trade-o
 running new molecular simulations or experiments on every candidate.
 
 This project builds on the dataset, simulation methodology, and modeling approach of
-**Rolov et al., "Design of new chemical solvents for CO2 absorption using molecular simulations
-and machine learning,"** *Communications Chemistry* (2022), DOI:
+Rolov et al., "Design of new chemical solvents for CO2 absorption using molecular simulations
+and machine learning," *Communications Chemistry* (2022), DOI:
 [10.1038/s42004-022-00654-y](https://doi.org/10.1038/s42004-022-00654-y), which computed CO2
 absorption rate and regeneration free energy for a set of tertiary amines using molecular
 dynamics, then trained ensemble models to predict those quantities from molecular descriptors.
 This project reproduces that modeling pipeline, adapts it into a model that works on
-**arbitrary user-specified molecules** (not just the original descriptor set), and uses it to run
+arbitrary user-specified molecules (not just the original descriptor set), and uses it to run
 and report a transparent, filtered screening study.
 
 ---
@@ -59,13 +59,13 @@ and report a transparent, filtered screening study.
 The primary dataset is 124 tertiary amine molecules, each described by 44 molecular descriptors
 (from RDKit and the EPA's OPERA QSAR suite) and two molecular-dynamics-derived targets:
 
-- `CompRate_ylog` — CO2 capture rate, on the scale `-log10(R_MD)` (**lower value = faster
-  capture** — see §4.1).
-- `dG_MD_ylog` — regeneration free energy, on the scale `-log10(-ΔG_MD)` (**lower value =
-  stronger binding = more costly to regenerate**).
+- `CompRate_ylog` — CO2 capture rate, on the scale `-log10(R_MD)` (lower value = faster
+  capture — see §4.1).
+- `dG_MD_ylog` — regeneration free energy, on the scale `-log10(-ΔG_MD)` (lower value =
+  stronger binding = more costly to regenerate).
 
 These targets cannot be computed outside the original authors' molecular dynamics pipeline, so
-**no additional labeled molecules can be added to this training set** — it is fixed at 124
+no additional labeled molecules can be added to this training set — it is fixed at 124
 molecules for any model trained directly on these targets.
 
 ### 2.2 Curated literature benchmark set
@@ -91,16 +91,16 @@ screens for promising candidates (§5).
 
 The 124-molecule training set is complete (no missing values, no duplicate structures).
 `CompRate_ylog` spans −0.84 to +0.19 (mean −0.39); `dG_MD_ylog` is far more tightly distributed,
-spanning only −1.85 to −1.58. The two targets are strongly correlated (**r = 0.96**) — within
+spanning only −1.85 to −1.58. The two targets are strongly correlated (r = 0.96) — within
 this family of molecules, faster capture and stronger binding (higher regeneration cost) move
 together almost in lockstep, which is the data-level signature of the speed/regeneration
 trade-off described in §1.
 
-Predicted basicity (`pKa_b_pred`) correlates with `CompRate_ylog` at **r = −0.77**, the
+Predicted basicity (`pKa_b_pred`) correlates with `CompRate_ylog` at r = −0.77, the
 strongest single correlation with capture rate in the dataset. Read naively this looks
 backwards — more basic amines correlating with a *lower* raw rate score — but it is not: because
 `CompRate_ylog` is defined as `-log10(rate)` (§4.1), a lower value is a *faster* rate. The
-correct reading is that **more basic amines capture CO2 faster**, which is exactly what is
+correct reading is that more basic amines capture CO2 faster, which is exactly what is
 expected for an acid–base-driven reaction. (An earlier stage of this project, before the sign
 convention had been carefully checked against the source paper's own code, misread this
 correlation as evidence of a mechanism change at high pKa — a reminder that a sign convention
@@ -117,7 +117,7 @@ justification.
 
 ### 4.1 The sign convention
 
-Both targets are reported on the source paper's `-log10(...)` scale, meaning **lower is better**
+Both targets are reported on the source paper's `-log10(...)` scale, meaning lower is better
 on both: lower `CompRate_ylog` is faster capture, lower `dG_MD_ylog` is stronger (more costly)
 binding. This was confirmed three independent ways: (1) the source repository's own screening
 notebook takes the antilog as `10**(-x)`; (2) the paper's methods text states the transform
@@ -132,7 +132,7 @@ reads the same direction.
 As a validation step, a Random Forest regressor was trained on the full 41-descriptor feature
 set (including the OPERA-predicted pKa) and evaluated with the paper's own protocol: 5-fold
 cross-validation repeated 5 times, pooling all out-of-fold predictions within a repeat before
-computing R² (the paper calls this pooled statistic **Q²**). This matters methodologically: a
+computing R² (the paper calls this pooled statistic Q²). This matters methodologically: a
 naive "train and test on the same data" evaluation gives a meaningless R² = 0.95; an honest
 single 80/20 split gives test R² = 0.74, which *looks* like the real number but turns out to be
 an optimistic single draw; only the repeated, pooled cross-validation protocol gives a stable
@@ -176,8 +176,8 @@ model that works on any molecule a user can draw, not only the original descript
 ### 4.4 Applicability domain
 
 A prediction is only trustworthy on chemistry resembling what the model trained on. Two checks
-are applied to every molecule: (1) a **bounding-box** check — is each of the 24 descriptors
-inside the min–max range spanned by the 124 training molecules; and (2) a **structural gate** —
+are applied to every molecule: (1) a bounding-box check — is each of the 24 descriptors
+inside the min–max range spanned by the 124 training molecules; and (2) a structural gate —
 every training molecule is a tertiary amine (nitrogen bonded to three carbons, no N–H), so a
 primary or secondary amine is flagged out-of-domain regardless of the box check, since those
 react with CO2 by a different mechanism (direct carbamate formation) than tertiary amines
@@ -196,8 +196,8 @@ domain verdict.
 The trained deployable model (§4.3) was applied to the 945 unlabeled candidate structures from
 the source study's screening set, restricted to the tertiary-amine family the model was trained
 on. A naive "rank by predicted value" leaderboard is not a trustworthy result on its own, for two
-reasons specific to this setting: **124 of the 945 candidates are the exact molecules the model
-trained on** (a high score there is the model reciting a memorized answer, not a prediction), and
+reasons specific to this setting: 124 of the 945 candidates are the exact molecules the model
+trained on (a high score there is the model reciting a memorized answer, not a prediction), and
 each prediction carries real uncertainty, so some apparent "wins" over MDEA are within the
 model's noise. The screening pipeline (`app/screen_candidates.py`) applies four filters in
 sequence:
@@ -211,8 +211,8 @@ sequence:
 | … and still faster even at the pessimistic end of its uncertainty band | **89** |
 
 The top surviving candidate, SMILES `OCCCN1CCCCC1CO` (a hydroxymethyl-substituted piperidine
-with an N-hydroxyethyl group), is predicted at **2.26× MDEA's rate** on average, and still
-**1.63× MDEA** even under the pessimistic (one-standard-deviation-slower) assumption.
+with an N-hydroxyethyl group), is predicted at 2.26× MDEA's rate on average, and still
+1.63× MDEA even under the pessimistic (one-standard-deviation-slower) assumption.
 
 Because capture rate and regeneration cost are tightly coupled (§3), a second Random Forest was
 trained on `dG_MD_ylog` to let the 89 survivors be re-ranked by *speed relative to binding
@@ -222,7 +222,7 @@ does — rather than by raw predicted speed alone. This produces a different, ar
 defensible shortlist: a molecule that is merely fast is less interesting than one that is fast
 *for how weakly it binds CO2*, since the latter also implies a cheaper regeneration step.
 
-All of these results are **predictions, not measurements**. They identify molecules worth
+All of these results are predictions, not measurements. They identify molecules worth
 prioritizing for the next round of molecular simulation or synthesis, not molecules that are
 confirmed to outperform MDEA.
 
@@ -231,14 +231,14 @@ confirmed to outperform MDEA.
 ## 6. The Interactive Application
 
 The modeling and screening pipeline is wrapped in a Streamlit web application, the
-**Amine Capture Playground**, with three views:
+Amine Capture Playground, with three views:
 
-1. **Test a molecule** — enter or paste a SMILES string; the app draws the structure, predicts
+1. Test a molecule — enter or paste a SMILES string; the app draws the structure, predicts
    its capture rate with an uncertainty band, checks it against the applicability domain, and
    plots it against the MEA/DEA/MDEA/piperazine benchmarks.
-2. **Build a molecule** — the same pipeline driven by a 2D structure-drawing canvas instead of
+2. Build a molecule — the same pipeline driven by a 2D structure-drawing canvas instead of
    typed SMILES, so a user can construct a molecule atom-by-atom.
-3. **Screening leaderboard** — an interactive, filterable view of the 945-candidate screening
+3. Screening leaderboard — an interactive, filterable view of the 945-candidate screening
    study from §5, including the novelty and applicability-domain filters.
 
 A secondary purpose of building an interactive tool, rather than only a static analysis, was to
@@ -246,7 +246,7 @@ stress-test the pipeline against inputs a notebook never has to handle — arbit
 molecules, edge cases like molecules with no nitrogen, and repeated interaction in a single
 session. That process surfaced two genuine bugs worth recording:
 
-- **The sign-convention bug (§4.1):** before it was pinned down and centralized in
+- The sign-convention bug (§4.1): before it was pinned down and centralized in
   `app/units.py`, the screening leaderboard sorted candidates by `CompRate_ylog` in the
   intuitive-but-wrong direction (descending), which silently inverted the leaderboard —
   presenting the *slowest* candidates in the screening set as the top hits, and reporting
@@ -254,7 +254,7 @@ session. That process surfaced two genuine bugs worth recording:
   against known relative rates of real amines, not by code inspection alone — a reminder that a
   model producing *plausible-looking* numbers is not the same as a model producing *correct*
   ones.
-- **The memorization bug (§5):** the screening leaderboard initially had no mechanism to exclude
+- The memorization bug (§5): the screening leaderboard initially had no mechanism to exclude
   the 124 training molecules from the 945-candidate screening set, so a "top discovery" could
   simply be a molecule the model had memorized the answer for. This is now an explicit,
   default-on filter.
@@ -267,21 +267,21 @@ re-derived at each call site.
 
 ## 7. Limitations
 
-- **The training set cannot grow.** Both targets are molecular-dynamics simulation outputs from
+- The training set cannot grow. Both targets are molecular-dynamics simulation outputs from
   the source study's own compute pipeline, which this project cannot run; mixing in
   experimentally measured rate constants (a different scale, measured differently) would not be
   a valid substitute. The training set is fixed at 124 molecules.
-- **The deployable model trades accuracy for generality.** Dropping the OPERA pKa feature (§4.3)
+- The deployable model trades accuracy for generality. Dropping the OPERA pKa feature (§4.3)
   costs roughly 0.17–0.2 of Q² relative to the full-feature model, in exchange for being usable
   on any molecule, not only ones with pre-computed OPERA descriptors.
-- **"Novel" means "not in the training set," not "chemically unprecedented."** The 945 screening
+- "Novel" means "not in the training set," not "chemically unprecedented." The 945 screening
   candidates come from the same source study's structure-generation process, so they are closely
   related in chemical space to the training molecules, not an independent, unrelated set of
   structures.
-- **Per-molecule uncertainty is a rough signal, not a calibrated interval.** Tree-to-tree
+- Per-molecule uncertainty is a rough signal, not a calibrated interval. Tree-to-tree
   disagreement trends with distance from the training data but does not reliably substitute for
   the applicability-domain check.
-- **Every screening result is a lead, not a verified outcome.** None of the candidate molecules
+- Every screening result is a lead, not a verified outcome. None of the candidate molecules
   in §5 have been simulated or synthesized as part of this project; the screening pipeline's
   purpose is to prioritize which candidates would be worth that next, more expensive step.
 
@@ -299,9 +299,9 @@ demonstrates, concretely, why evaluation methodology (pooled vs. per-fold cross-
 explicit sign conventions, and novelty filtering are not optional rigor but load-bearing parts of
 getting a correct answer.
 
-Natural next steps: (1) **active learning** — use the per-molecule uncertainty estimates to
+Natural next steps: (1) active learning — use the per-molecule uncertainty estimates to
 choose which of the 89 shortlisted candidates would be most informative to actually simulate
-next, rather than simulating all of them; (2) **experimental or simulation confirmation** of the
+next, rather than simulating all of them; (2) experimental or simulation confirmation of the
 top candidate(s) identified in §5; (3) broadening the training set to secondary and primary
 amines, which would require new labeled data and a revised applicability-domain model, since the
 current model and domain check are specific to tertiary amines.
@@ -311,10 +311,10 @@ current model and domain check are specific to tertiary amines.
 ## References
 
 1. Rolov, A. et al. Design of new chemical solvents for CO2 absorption using molecular
-   simulations and machine learning. *Commun. Chem.* **5**, 128 (2022).
+   simulations and machine learning. *Commun. Chem.* 5, 128 (2022).
    https://doi.org/10.1038/s42004-022-00654-y
-2. Rochelle, G. T. Amine Scrubbing for CO2 Capture. *Science* **325**, 1652–1654 (2009).
+2. Rochelle, G. T. Amine Scrubbing for CO2 Capture. *Science* 325, 1652–1654 (2009).
    https://doi.org/10.1126/science.1176731
 3. RDKit: Open-source cheminformatics software. https://www.rdkit.org
-4. Pedregosa, F. et al. Scikit-learn: Machine Learning in Python. *JMLR* **12**, 2825–2830
+4. Pedregosa, F. et al. Scikit-learn: Machine Learning in Python. *JMLR* 12, 2825–2830
    (2011).
